@@ -184,7 +184,10 @@ async function save() {
       body: JSON.stringify(body),
     });
     if (!put.ok) {
-      if (put.status === 401) localStorage.removeItem(TOKEN_KEY);
+      if (put.status === 401) {
+        localStorage.removeItem(TOKEN_KEY);
+        token = "";
+      }
       throw new Error(await ghError(put));
     }
 
@@ -193,6 +196,10 @@ async function save() {
     const now = new Date().toLocaleTimeString();
     setStatus(`Updated. Your friend gets the new script on next run. (${now})`, "ok");
   } catch (err) {
+    if (!token) {
+      showToken(true);
+      tokenInput.focus();
+    }
     setStatus("Failed: " + err.message, "err");
   } finally {
     saveBtn.disabled = false;
@@ -226,7 +233,7 @@ $("copyLoader").addEventListener("click", async () => {
   }
 });
 
-showToken(false);
+showToken(!token);
 loadCurrent();
 </script>
 </body>
