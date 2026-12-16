@@ -79,7 +79,7 @@
       <code id="loaderUrl">loadstring(game:HttpGet("https://raw.githubusercontent.com/hirosisa/script-updater/main/loader.lua"))()</code>
       <button class="ghost" id="copyLoader" type="button">Copy</button>
     </div>
-    <p class="hint">This link never changes. The loader fetches the latest script every time, bypassing GitHub's cache.</p>
+    <p class="hint">This link never changes. The loader fetches the latest script on every run and skips every cache.</p>
   </div>
 </main>
 
@@ -118,15 +118,27 @@ function b64Encode(str) {
 }
 
 async function loadCurrent() {
+  // Read the raw blob by commit sha so we always get the live content, uncached.
+  let text = null;
   try {
-    const res = await fetch(RAW + "?t=" + Date.now());
+    const headers = token ? { Authorization: `Bearer ${token}` } : {};
+    let res = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/commits/${BRANCH}`, { headers });
     if (res.ok) {
-      code.value = await res.text();
-      setStatus("Loaded current script.");
-    } else {
-      setStatus("No script published yet. Paste one and replace.", "");
+      const sha = (await res.json()).sha;
+      res = await fetch(`https://raw.githubusercontent.com/${OWNER}/${REPO}/${sha}/${PATH}`, { cache: "no-store" });
+      if (res.ok) text = await res.text();
     }
-  } catch {
+  } catch {}
+  if (text === null) {
+    try {
+      const res = await fetch(RAW + "?t=" + Date.now(), { cache: "no-store" });
+      if (res.ok) text = await res.text();
+    } catch {}
+  }
+  if (text !== null) {
+    code.value = text;
+    setStatus("Loaded current script.");
+  } else {
     setStatus("Couldn't load current script. You can still paste and replace.", "");
   }
 }
@@ -155,7 +167,7 @@ async function save() {
     };
 
     let sha;
-    const head = await fetch(API + "?ref=" + BRANCH, { headers });
+    const head = await fetch(API + "?ref=" + BRANCH + "&t=" + Date.now(), { headers, cache: "no-store" });
     if (head.ok) sha = (await head.json()).sha;
     else if (head.status !== 404) throw new Error(await ghError(head));
 
@@ -214,7 +226,7 @@ $("copyLoader").addEventListener("click", async () => {
   }
 });
 
-showToken(!token);
+showToken(false);
 loadCurrent();
 </script>
 </body>

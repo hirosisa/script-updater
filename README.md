@@ -10,7 +10,7 @@ Friend's loadstring link (never changes):
 loadstring(game:HttpGet("https://raw.githubusercontent.com/hirosisa/script-updater/main/loader.lua"))()
 ```
 
-`loader.lua` appends a timestamp when fetching `script.lua` so the latest version is always served.
+`loader.lua` looks up the current commit sha through the GitHub API and fetches `script.lua` at that sha, so GitHub's CDN cache never serves an old version. If the API call fails it falls back to the `main` raw URL with a timestamp.
 
 ## Token
 
