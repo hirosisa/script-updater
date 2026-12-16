@@ -1,2 +1,2 @@
--- Placeholder. Replace this from the web app.
-print("script not published yet")
+-- e2e test 1797421278
+print("hello from updater")
