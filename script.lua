@@ -17,7 +17,7 @@ local CFG = {
 	outline = Color3.fromRGB(255, 210, 220),
 	fillTransparency = 0.65,
 	outlineTransparency = 0,
-	refresh = 0.15,
+	refresh = 0.2,
 }
 
 local container = (gethui and gethui()) or game:GetService("CoreGui")
@@ -47,17 +47,21 @@ local function hasMonsterAncestor(model)
 	return false
 end
 
-local function targets()
-	local out = {}
-	for _, d in ipairs(workspace:GetDescendants()) do
-		if isMonster(d) and not hasMonsterAncestor(d) then
-			out[#out + 1] = d
+local attach
+
+-- Every rig in this place is a direct child of Workspace, and the game's own
+-- Ch3Sinema resolves them exactly this way. Walking the whole tree
+-- (workspace:GetDescendants) every tick is what made this cost real frames.
+local function scan()
+	for name in pairs(CFG.names) do
+		local m = workspace:FindFirstChild(name)
+		if m and m:IsA("Model") and not state.tracks[m] and not hasMonsterAncestor(m) then
+			attach(m)
 		end
 	end
-	return out
 end
 
-local function attach(model)
+function attach(model)
 	if state.tracks[model] then return end
 	local hl = Instance.new("Highlight")
 	hl.Name = "MonsterESP_HL"
@@ -102,13 +106,10 @@ end
 
 local function tick()
 	if not state.enabled then return end
-	local live = {}
-	for _, m in ipairs(targets()) do
-		live[m] = true
-		if not state.tracks[m] then attach(m) end
-	end
-	for model in pairs(state.tracks) do
-		if not live[model] or model.Parent == nil then detach(model) end
+	scan()
+	-- drop rigs that left the tree, plus highlights whose adornee was destroyed
+	for model, hl in pairs(state.tracks) do
+		if model.Parent == nil or hl.Parent == nil then detach(model) end
 	end
 	if statusLbl then
 		local n = 0
@@ -251,9 +252,5 @@ task.spawn(function()
 		task.wait(CFG.refresh)
 	end
 end)
-
-table.insert(state.conns, workspace.DescendantAdded:Connect(function()
-	pcall(tick)
-end))
 
 print("Ch3 Monster ESP loaded | targets=" .. api.Status() .. " | unload: getgenv().MonsterESP:Unload() or the Unload button")
